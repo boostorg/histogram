@@ -36,7 +36,8 @@ using namespace boost::histogram::algorithm;
 using namespace boost::histogram::literals; // to get _c suffix
 using boost::variant2::variant;
 
-constexpr auto ndata = 1 << 16; // should be larger than index buffer in fill_n
+// larger than the index buffer in fill_n, and not a multiple of it
+constexpr auto ndata = (1 << 16) + 1;
 
 using in = axis::integer<int, axis::null_type>;
 using in0 = axis::integer<int, axis::null_type, axis::option::none_t>;
