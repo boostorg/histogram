@@ -86,19 +86,17 @@ struct index_visitor {
   void dispatch_on_value_or_iterable(std::false_type, const T& iterable) const {
     // T is iterable; fill N values
     const auto* tp = dtl::data(iterable) + start_;
-    // When this runs through a variant visit, the members are read through `this`
-    // and the loop is not vectorized. Locals and a constant stride for the first
-    // axis keep the loop simple enough for the vectorizer.
-    const pointer begin = begin_;
+    // The store to *it may alias the members, so copy them to locals to make the
+    // trip count known. A constant stride of 1 (first axis) avoids a 64-bit vector
+    // multiply, which the vectorizer rejects as too costly.
     const pointer end = begin_ + size_;
-    if (stride_ == 1) {
-      for (auto it = begin; it != end; ++it)
-        linearize_element(IsGrowing{}, it, std::size_t{1}, *tp++);
-    } else {
-      const std::size_t stride = stride_;
-      for (auto it = begin; it != end; ++it)
+    const std::size_t stride = stride_;
+    if (stride == 1)
+      for (auto it = begin_; it != end; ++it)
+        linearize_element(IsGrowing{}, it, 1, *tp++);
+    else
+      for (auto it = begin_; it != end; ++it)
         linearize_element(IsGrowing{}, it, stride, *tp++);
-    }
   }
 
   template <class T>
@@ -146,7 +144,8 @@ struct index_visitor {
       // value-preserving, not a two's complement trick.
       const auto delta = static_cast<std::intptr_t>(static_cast<std::size_t>(idx)) -
                          static_cast<std::intptr_t>(stride_);
-      for (auto it = begin_; it != begin_ + size_; ++it) *it += delta;
+      const pointer end = begin_ + size_; // see dispatch_on_value_or_iterable
+      for (auto it = begin_; it != end; ++it) *it += delta;
     } else {
       std::fill(begin_, begin_ + size_, invalid_index);
     }
