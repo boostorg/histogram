@@ -155,25 +155,28 @@ void run_tests() {
     h(0.5, 1.5);
     h(1.5, 0.5);
     h(1.5, 1.5);
-    h(1.5, 2.5); // overflow on second axis
+    h(1.5, 3.5); // overflow on second axis
     h(2.5, 0.5); // overflow on first axis
 
     auto hx_all = project(h, coverage::all, 0_c);
     BOOST_TEST_EQ(hx_all.rank(), 1);
-    // all bins summed: 7 entries total
     BOOST_TEST_EQ(sum(hx_all), 7);
-    // hx has underflow + 2 bins + overflow
     BOOST_TEST_EQ(hx_all.at(-1), 1);
     BOOST_TEST_EQ(hx_all.at(0), 2);
     BOOST_TEST_EQ(hx_all.at(1), 3);
     BOOST_TEST_EQ(hx_all.at(2), 1);
 
+    // coverage::inner skips the flow bins of the removed axis only
     auto hx_inner = project(h, coverage::inner, 0_c);
     BOOST_TEST_EQ(hx_inner.rank(), 1);
-    // only inner bins of original histogram are summed
     BOOST_TEST_EQ(sum(hx_inner), 5);
+    BOOST_TEST_EQ(hx_inner.at(-1), 0);
     BOOST_TEST_EQ(hx_inner.at(0), 2);
-    BOOST_TEST_EQ(hx_inner.at(1), 3);
+    BOOST_TEST_EQ(hx_inner.at(1), 2);
+    BOOST_TEST_EQ(hx_inner.at(2), 1);
+
+    // no axis is removed, so nothing is skipped
+    BOOST_TEST_EQ(project(h, coverage::inner, 1_c, 0_c), project(h, 1_c, 0_c));
   }
 }
 
@@ -232,6 +235,27 @@ void run_dynamic_tests() {
     BOOST_TEST_EQ(sum(hx_inner), 6);
     BOOST_TEST_EQ(hx_inner.at(0), 2);
     BOOST_TEST_EQ(hx_inner.at(1), 4);
+
+    {
+      auto hf =
+          make(dynamic_tag(), axis::regular<>(2, 0.0, 2.0), axis::regular<>(3, 0.0, 3.0));
+      hf(-1, -1); // underflow,underflow
+      hf(0.5, 0.5);
+      hf(1.5, 3.5); // overflow on second axis
+      hf(2.5, 0.5); // overflow on first axis
+
+      // coverage::inner skips the flow bins of the removed axis only
+      x = {0};
+      auto hfx = project(hf, coverage::inner, x);
+      BOOST_TEST_EQ(sum(hfx), 2);
+      BOOST_TEST_EQ(hfx.at(-1), 0);
+      BOOST_TEST_EQ(hfx.at(0), 1);
+      BOOST_TEST_EQ(hfx.at(1), 0);
+      BOOST_TEST_EQ(hfx.at(2), 1);
+
+      x = {1, 0};
+      BOOST_TEST_EQ(project(hf, coverage::inner, x), project(hf, x));
+    }
 
     // indices must be unique
     x = {0, 0};
