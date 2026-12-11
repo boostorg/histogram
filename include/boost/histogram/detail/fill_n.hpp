@@ -86,26 +86,37 @@ struct index_visitor {
   void dispatch_on_value_or_iterable(std::false_type, const T& iterable) const {
     // T is iterable; fill N values
     const auto* tp = dtl::data(iterable) + start_;
-    for (auto it = begin_; it != begin_ + size_; ++it)
-      linearize_element(IsGrowing{}, it, *tp++);
+    // The store to *it may alias the members, so copy them to locals to make the
+    // trip count known. A constant stride of 1 (first axis) avoids a 64-bit vector
+    // multiply, which the vectorizer rejects as too costly.
+    const pointer end = begin_ + size_;
+    const std::size_t stride = stride_;
+    if (stride == 1)
+      for (auto it = begin_; it != end; ++it)
+        linearize_element(IsGrowing{}, it, 1, *tp++);
+    else
+      for (auto it = begin_; it != end; ++it)
+        linearize_element(IsGrowing{}, it, stride, *tp++);
   }
 
   template <class T>
-  void linearize_element(std::true_type, pointer it, const T& x) const {
+  void linearize_element(std::true_type, pointer it, const std::size_t stride,
+                         const T& x) const {
     // must use this code for all axes if one of them is growing
     axis::index_type shift;
-    linearize_growth(*it, shift, stride_, axis_,
+    linearize_growth(*it, shift, stride, axis_,
                      try_cast<value_type, std::invalid_argument>(x));
     if (shift > 0) { // shift previous indices, because axis zero-point has changed
-      while (it != begin_) *--it += static_cast<std::size_t>(shift) * stride_;
+      while (it != begin_) *--it += static_cast<std::size_t>(shift) * stride;
       *shift_ += shift;
     }
   }
 
   template <class T>
-  void linearize_element(std::false_type, pointer it, const T& x) const {
+  void linearize_element(std::false_type, pointer it, const std::size_t stride,
+                         const T& x) const {
     // no axis is growing
-    linearize(*it, stride_, axis_, try_cast<value_type, std::invalid_argument>(x));
+    linearize(*it, stride, axis_, try_cast<value_type, std::invalid_argument>(x));
   }
 
   template <class T>
@@ -133,7 +144,8 @@ struct index_visitor {
       // value-preserving, not a two's complement trick.
       const auto delta = static_cast<std::intptr_t>(static_cast<std::size_t>(idx)) -
                          static_cast<std::intptr_t>(stride_);
-      for (auto it = begin_; it != begin_ + size_; ++it) *it += delta;
+      const pointer end = begin_ + size_; // see dispatch_on_value_or_iterable
+      for (auto it = begin_; it != end; ++it) *it += delta;
     } else {
       std::fill(begin_, begin_ + size_, invalid_index);
     }

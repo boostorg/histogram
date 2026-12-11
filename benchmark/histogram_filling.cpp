@@ -7,7 +7,9 @@
 #include <benchmark/benchmark.h>
 #include <boost/histogram/axis/regular.hpp>
 #include <boost/histogram/storage_adaptor.hpp>
+#include <boost/variant2/variant.hpp>
 #include <memory>
+#include <vector>
 #include "../test/histogram.hpp"
 #include "../test/throw_exception.hpp"
 #include "generator.hpp"
@@ -88,6 +90,17 @@ static void fill_n_1d(benchmark::State& state) {
   auto h = make_s(Tag(), Storage(), reg(100, 0, 1));
   auto gen = generator<Distribution>();
   for (auto _ : state) h.fill(gen);
+  state.SetItemsProcessed(state.iterations() * gen.size());
+}
+
+// variant arguments, as passed by the Python bindings
+template <class Distribution, class Tag, class Storage = SStore>
+static void fill_n_1d_variant(benchmark::State& state) {
+  using arg = boost::variant2::variant<double, std::vector<double>>;
+  auto h = make_s(Tag(), Storage(), reg(100, 0, 1));
+  auto gen = generator<Distribution>();
+  const std::vector<arg> v = {std::vector<double>(gen.begin(), gen.end())};
+  for (auto _ : state) h.fill(v);
   state.SetItemsProcessed(state.iterations() * gen.size());
 }
 
@@ -180,6 +193,10 @@ BENCHMARK_TEMPLATE(fill_n_1d, uniform, dynamic_tag);
 // BENCHMARK_TEMPLATE(fill_n_1d, uniform, dynamic_tag, DStore);
 BENCHMARK_TEMPLATE(fill_n_1d, normal, dynamic_tag);
 // BENCHMARK_TEMPLATE(fill_n_1d, normal, dynamic_tag, DStore);
+BENCHMARK_TEMPLATE(fill_n_1d_variant, uniform, static_tag);
+BENCHMARK_TEMPLATE(fill_n_1d_variant, normal, static_tag);
+BENCHMARK_TEMPLATE(fill_n_1d_variant, uniform, dynamic_tag);
+BENCHMARK_TEMPLATE(fill_n_1d_variant, normal, dynamic_tag);
 BENCHMARK_TEMPLATE(fill_n_1d_closed, uniform, static_tag);
 BENCHMARK_TEMPLATE(fill_n_1d_closed_unsafe, uniform, static_tag);
 
