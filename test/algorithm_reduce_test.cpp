@@ -4,6 +4,7 @@
 // (See accompanying file LICENSE_1_0.txt
 // or copy at http://www.boost.org/LICENSE_1_0.txt)
 
+#include <array>
 #include <boost/core/lightweight_test.hpp>
 #include <boost/histogram/algorithm/reduce.hpp>
 #include <boost/histogram/algorithm/sum.hpp>
@@ -12,7 +13,9 @@
 #include <boost/histogram/axis/ostream.hpp>
 #include <boost/histogram/axis/regular.hpp>
 #include <boost/histogram/axis/variable.hpp>
+#include <boost/histogram/indexed.hpp>
 #include <boost/histogram/ostream.hpp>
+#include <boost/histogram/unlimited_storage.hpp>
 #include <boost/histogram/unsafe_access.hpp>
 #include <vector>
 #include "histogram.hpp"
@@ -64,6 +67,14 @@ void run_tests() {
     BOOST_TEST_THROWS((void)reduce(h, crop(0, 0, 0)), std::invalid_argument);
     // not allowed: shrink axis to zero size
     BOOST_TEST_THROWS((void)reduce(h, shrink(0, 10, 11)), std::invalid_argument);
+    // not allowed: shrink with lower > upper
+    BOOST_TEST_THROWS((void)reduce(h, shrink(1, 1.5, -0.5)), std::invalid_argument);
+    // not allowed: slice which starts after the last bin
+    BOOST_TEST_THROWS((void)reduce(h, slice(0, 5, 6)), std::invalid_argument);
+    // same for an axis which does not check the range itself
+    auto hv = make(Tag(), R(4, 1, 5), V({0, 1, 2, 3, 4, 5, 6, 7}));
+    BOOST_TEST_THROWS((void)reduce(hv, shrink(1, 3.0, 0.5)), std::invalid_argument);
+    BOOST_TEST_THROWS((void)reduce(hv, slice(1, 9, 10)), std::invalid_argument);
     // not allowed: rebin with zero merge
     BOOST_TEST_THROWS((void)reduce(h, rebin(0, 0)), std::invalid_argument);
     // not allowed: reducing unreducible axis
@@ -518,11 +529,89 @@ void run_tests() {
     BOOST_TEST_EQ(hr.at(1, 1), 4);
     BOOST_TEST_EQ(hr.at(2, 1), 0);
   }
+
+  // large axes
+  {
+    auto h = make_s(Tag(), std::vector<int>(), R(300, 0, 300), ID(0, 300));
+    for (auto&& x : indexed(h, coverage::all)) *x = x.index(0) + 1;
+    auto hr = reduce(h, shrink_and_rebin(0, 10, 290, 10), slice(1, 100, 200));
+    BOOST_TEST_EQ(hr.axis(0), R(28, 10, 290));
+    BOOST_TEST_EQ(hr.axis(1), ID(100, 200));
+    BOOST_TEST_EQ(sum(hr), sum(h));
+    // bin k of axis 0 merges original bins 10k+10..10k+19 of weight (index + 1)
+    for (int k = 0; k < 28; ++k) BOOST_TEST_EQ(hr.at(k, 0), 10 * (10 * k + 11) + 45);
+    BOOST_TEST_EQ(hr.at(-1, 0), 10 * 1 + 45); // bins 0..9, original underflow is 0
+    BOOST_TEST_EQ(hr.at(28, 0), 10 * 291 + 45 + 301); // bins 290..299 + original overflow
+  }
+}
+
+// compare reduce with a cell-by-cell reference; crop[k] is true if axis k is cropped
+template <class H>
+void check_reduce(const H& h, const std::vector<reduce_command>& cmds,
+                  std::array<bool, 3> crop) {
+  const auto hr = reduce(h, cmds);
+  auto ref = hr;
+  ref.reset();
+  for (auto&& x : indexed(h, coverage::all)) {
+    std::array<int, 3> idx;
+    bool keep = true;
+    for (unsigned k = 0; k < 3; ++k) {
+      const int j = x.index(k);
+      const auto& a = hr.axis(k);
+      // flow bins stay flow bins, other bins are found via their center
+      idx[k] = j < 0                   ? -1
+               : j >= h.axis(k).size() ? a.size()
+                                       : a.index(h.axis(k).value(j + 0.5));
+      const unsigned flow =
+          idx[k] < 0 ? axis::option::underflow_t::value : axis::option::overflow_t::value;
+      if ((idx[k] < 0 || idx[k] >= a.size()) && (crop[k] || !(a.options() & flow)))
+        keep = false;
+    }
+    if (keep) ref.at(idx) += *x;
+  }
+  BOOST_TEST_EQ(hr, ref);
+}
+
+template <class Tag, class Storage>
+void run_reference_tests() {
+  using R = axis::regular<double>;
+  using RN =
+      axis::regular<double, boost::use_default, boost::use_default, axis::option::none_t>;
+  using V = axis::variable<double, axis::empty_type>;
+
+  auto h = make_s(Tag(), Storage(), R(7, 0, 7), RN(4, 0, 4), V({0, 1, 2, 3, 4, 5}));
+  int n = 0;
+  for (auto&& x : indexed(h, coverage::all)) *x = ++n;
+
+  check_reduce(h, {}, {{false, false, false}});
+  check_reduce(h, {rebin(0, 2)}, {{false, false, false}});
+  check_reduce(h, {shrink(0, 2, 5), rebin(2, 2)}, {{false, false, false}});
+  check_reduce(h, {crop(0, 1, 6), slice(1, 1, 3)}, {{true, false, false}});
+  check_reduce(h, {slice_and_rebin(0, 1, 6, 2), crop(2, 1, 4)}, {{false, false, true}});
+  check_reduce(h, {shrink_and_rebin(2, 1, 5, 3), rebin(1, 2), shrink(0, 3, 4)},
+               {{false, false, false}});
+  check_reduce(h, {rebin(0, 3), rebin(1, 3), rebin(2, 2)}, {{false, false, false}});
 }
 
 int main() {
   run_tests<static_tag>();
   run_tests<dynamic_tag>();
+
+  // arithmetic cells and cells behind a proxy reference use different loops
+  run_reference_tests<static_tag, std::vector<int>>();
+  run_reference_tests<dynamic_tag, std::vector<int>>();
+  run_reference_tests<static_tag, unlimited_storage<>>();
+  run_reference_tests<dynamic_tag, unlimited_storage<>>();
+
+  // zero-dimensional histogram
+  {
+    auto h = make_histogram(std::vector<axis::regular<>>());
+    BOOST_TEST_EQ(h.rank(), 0);
+    unsafe_access::storage(h)[0] = 3;
+    auto hr = reduce(h, std::vector<reduce_command>());
+    BOOST_TEST_EQ(hr.rank(), 0);
+    BOOST_TEST_EQ(unsafe_access::storage(hr)[0], 3);
+  }
 
   return boost::report_errors();
 }
