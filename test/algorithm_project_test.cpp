@@ -178,6 +178,41 @@ void run_tests() {
     // no axis is removed, so nothing is skipped
     BOOST_TEST_EQ(project(h, coverage::inner, 1_c, 0_c), project(h, 1_c, 0_c));
   }
+
+  // removed axis without bins: coverage::inner has nothing to sum
+  {
+    auto h1 = make(Tag(), axis::regular<>(2, 0.0, 2.0), axis::integer<>(0, 0));
+    auto h2 = make(Tag(), axis::integer<>(0, 0), axis::regular<>(2, 0.0, 2.0));
+    for (auto x : {-1.0, 0.5, 1.5, 2.5}) {
+      h1(x, x < 1 ? -1 : 0);
+      h2(x < 1 ? -1 : 0, x);
+    }
+    BOOST_TEST_EQ(sum(project(h1, coverage::all, 0_c)), 4);
+    BOOST_TEST_EQ(sum(project(h2, coverage::all, 1_c)), 4);
+    BOOST_TEST_EQ(sum(project(h1, coverage::inner, 0_c)), 0);
+    BOOST_TEST_EQ(sum(project(h2, coverage::inner, 1_c)), 0);
+    BOOST_TEST_EQ(sum(project(h1, coverage::inner, std::vector<int>{0})), 0);
+    BOOST_TEST_EQ(sum(project(h2, coverage::inner, std::vector<int>{1})), 0);
+  }
+
+  // mixed flow options and reordered remaining axes
+  {
+    using under = axis::integer<int, axis::null_type, axis::option::underflow_t>;
+    using over = axis::integer<int, axis::null_type, axis::option::overflow_t>;
+    auto h = make(Tag(), under(0, 2), axis::integer<>(0, 2), over(0, 2));
+    int w = 0;
+    for (int i = -1; i < 3; ++i)
+      for (int j = -1; j < 3; ++j)
+        for (int k = -1; k < 3; ++k) h(i, j, k, weight(++w));
+
+    auto ref = project(h, 2_c, 0_c);
+    ref.reset();
+    for (auto&& x : indexed(h, coverage::all))
+      if (0 <= x.index(1) && x.index(1) < 2) ref.at(x.index(2), x.index(0)) += *x;
+
+    BOOST_TEST_EQ(project(h, coverage::inner, 2_c, 0_c), ref);
+    BOOST_TEST_EQ(project(h, coverage::inner, std::vector<int>{2, 0}), ref);
+  }
 }
 
 // split out dynamic tests as workaround for compiler bug in

@@ -28,22 +28,17 @@ namespace boost {
 namespace histogram {
 namespace detail {
 
-// index ranges for indexed(); kept axes must be widened with include_flow
-template <class H>
-auto make_index_ranges(const H& h, coverage cov) {
+// index ranges for indexed(); coverage applies to the removed axes only
+template <class H, class Kept>
+auto make_project_ranges(const H& h, coverage cov, const Kept& kept) {
   auto ranges =
       make_stack_buffer<std::array<axis::index_type, 2>>(unsafe_access::axes(h));
-  auto r = ranges.begin();
-  const axis::index_type flow = cov == coverage::all ? 1 : 0;
-  h.for_each_axis([&r, flow](const auto& a) {
-    *r++ = {{-flow, static_cast<axis::index_type>(a.size()) + flow}};
+  h.for_each_axis([&, d = 0u](const auto& a) mutable {
+    // indexed() reduces a range that is too wide
+    const axis::index_type flow = cov == coverage::all || kept[d] ? 1 : 0;
+    ranges[d++] = {{-flow, static_cast<axis::index_type>(a.size()) + flow}};
   });
   return ranges;
-}
-
-// indexed() reduces a range that is too wide
-inline void include_flow(std::array<axis::index_type, 2>& r) noexcept {
-  r = {{-1, r[1] + 1}};
 }
 
 } // namespace detail
@@ -81,9 +76,9 @@ auto project(const histogram<A, S>& h, coverage cov, std::integral_constant<unsi
   using A2 = decltype(axes);
   auto result = histogram<A2, S>(std::move(axes), detail::make_default(old_storage));
   auto idx = detail::make_stack_buffer<int>(unsafe_access::axes(result));
-  auto ranges = detail::make_index_ranges(h, cov);
-  mp11::mp_for_each<LN>([&ranges](auto J) { detail::include_flow(ranges[J]); });
-  for (auto&& x : indexed(h, ranges)) {
+  auto kept = detail::make_stack_buffer(old_axes, false);
+  mp11::mp_for_each<LN>([&kept](auto J) { kept[J] = true; });
+  for (auto&& x : indexed(h, detail::make_project_ranges(h, cov, kept))) {
     auto i = idx.begin();
     mp11::mp_for_each<LN>([&i, &x](auto J) { *i++ = x.index(J); });
     result.at(idx) += *x;
@@ -128,9 +123,7 @@ auto project(const histogram<A, S>& h, coverage cov, const Iterable& c) {
   auto result =
       histogram<decltype(axes), S>(std::move(axes), detail::make_default(old_storage));
   auto idx = detail::make_stack_buffer<int>(unsafe_access::axes(result));
-  auto ranges = detail::make_index_ranges(h, cov);
-  for (auto d : c) detail::include_flow(ranges[d]);
-  for (auto&& x : indexed(h, ranges)) {
+  for (auto&& x : indexed(h, detail::make_project_ranges(h, cov, seen))) {
     auto i = idx.begin();
     for (auto d : c) *i++ = x.index(d);
     result.at(idx) += *x;
