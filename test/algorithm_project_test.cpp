@@ -241,6 +241,21 @@ void run_dynamic_tests() {
     x = {2, 1};
     BOOST_TEST_THROWS((void)project(h, x), std::invalid_argument);
   }
+
+  // iterable indices with static histogram of identical axis types
+  {
+    auto h = make(static_tag(), axis::integer<>(0, 2), axis::integer<>(0, 3));
+    h(0, 0);
+    h(1, 2);
+    h(1, 2);
+
+    auto hy = project(h, std::vector<int>{1});
+    BOOST_TEST_EQ(hy.rank(), 1);
+    BOOST_TEST_EQ(hy.axis(), h.axis(1_c));
+    BOOST_TEST_EQ(hy.at(0), 1);
+    BOOST_TEST_EQ(hy.at(1), 0);
+    BOOST_TEST_EQ(hy.at(2), 2);
+  }
 }
 
 int main() {
