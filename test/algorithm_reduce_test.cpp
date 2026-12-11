@@ -562,7 +562,8 @@ void check_reduce(const H& h, const std::vector<reduce_command>& cmds,
       idx[k] = j < 0                   ? -1
                : j >= h.axis(k).size() ? a.size()
                                        : a.index(h.axis(k).value(j + 0.5));
-      const auto flow = idx[k] < 0 ? axis::option::underflow : axis::option::overflow;
+      const unsigned flow =
+          idx[k] < 0 ? axis::option::underflow_t::value : axis::option::overflow_t::value;
       if ((idx[k] < 0 || idx[k] >= a.size()) && (crop[k] || !(a.options() & flow)))
         keep = false;
     }
