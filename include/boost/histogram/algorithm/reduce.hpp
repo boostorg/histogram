@@ -45,29 +45,24 @@ void reduce_fill(const In& in, std::size_t in_off, Out& out, std::size_t out_off
   const auto& m = maps[iaxis];
   const std::size_t* const l = lut + m.begin;
   if (iaxis == 0) {
-    // local accumulation needs a true reference to an arithmetic cell
+    // a local accumulator needs a true reference to an arithmetic cell
     using ref_t = decltype(out[std::size_t{}]);
     static_if_c<std::is_lvalue_reference<ref_t>::value &&
                 std::is_arithmetic<std::decay_t<ref_t>>::value>(
         [&](auto& res) {
-          // sum runs of input cells with the same output cell in a local accumulator;
-          // this breaks the store-to-load chain on the output cell
+          // a local sum per run of equal output cells avoids a store-to-load chain
           std::size_t p = 0;
           while (p < m.extent) {
             const auto o = l[p];
-            std::size_t q = p + 1;
-            while (q < m.extent && l[q] == o) ++q;
-            if (o != invalid_index) {
-              auto& dst = res[out_off + o];
-              if (q == p + 1) { // faster for the common run of length 1
-                dst += in[in_off + p];
-              } else {
-                auto acc = dst;
-                for (; p < q; ++p) acc += in[in_off + p];
-                dst = acc;
-              }
+            if (o == invalid_index) {
+              ++p;
+              continue;
             }
-            p = q;
+            auto& dst = res[out_off + o];
+            auto acc = dst;
+            do acc += in[in_off + p++];
+            while (p < m.extent && l[p] == o);
+            dst = acc;
           }
         },
         [&](auto& res) {
@@ -508,6 +503,8 @@ Histogram reduce(const Histogram& hist, const Iterable& options) {
                   // now limit [begin, end] to [0, size()]
                   if (o.begin.index < 0) o.begin.index = 0;
                   if (o.end.index > a_in.size()) o.end.index = a_in.size();
+                  if (o.begin.index > o.end.index)
+                    BOOST_THROW_EXCEPTION(std::invalid_argument("begin <= end required"));
                 }
                 // shorten the index range to a multiple of o.merge;
                 // example [1, 4] with merge = 2 is reduced to [1, 3]
@@ -560,7 +557,7 @@ Histogram reduce(const Histogram& hist, const Iterable& options) {
       const auto& o = opts[iaxis];
       auto& m = maps[iaxis];
       m.begin = static_cast<std::size_t>(l - lut.data());
-      m.extent = static_cast<std::size_t>(axis::traits::extent(a_in));
+      m.extent = static_cast<std::size_t>(a_in.size() + u + ov);
       m.stride = in_stride;
       if (o.range == reduce_command::range_t::indices_list) {
         // unpicked bins and flow bins go to the overflow bin of the new axis
