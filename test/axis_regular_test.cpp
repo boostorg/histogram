@@ -7,6 +7,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/histogram/axis/ostream.hpp>
 #include <boost/histogram/axis/regular.hpp>
+#include <cmath>
 #include <limits>
 #include <sstream>
 #include <type_traits>
@@ -244,6 +245,39 @@ int main() {
     BOOST_TEST_EQ(a.index(0.99), 1);
     BOOST_TEST_EQ(a.index(1), 1);   // last ordinary bin
     BOOST_TEST_EQ(a.index(1.1), 2); // out of range
+  }
+
+  // index next to the edges and for extreme values
+  {
+    const auto check = [](const auto& a, bool has_overflow) {
+      using V = decltype(a.value(0));
+      const V lo = 1, mid = 2, hi = 3;
+      const V inf = std::numeric_limits<V>::infinity();
+      const V big = (std::numeric_limits<V>::max)();
+      BOOST_TEST_EQ(a.size(), 4);
+      BOOST_TEST_EQ(a.index(-inf), -1);
+      BOOST_TEST_EQ(a.index(-big), -1);
+      BOOST_TEST_EQ(a.index(std::nextafter(lo, -inf)), -1);
+      BOOST_TEST_EQ(a.index(lo), 0);
+      BOOST_TEST_EQ(a.index(std::nextafter(mid, -inf)), 1);
+      BOOST_TEST_EQ(a.index(mid), 2);
+      BOOST_TEST_EQ(a.index(std::nextafter(hi, -inf)), 3);
+      BOOST_TEST_EQ(a.index(hi), has_overflow ? 4 : 3);
+      BOOST_TEST_EQ(a.index(std::nextafter(hi, inf)), 4);
+      BOOST_TEST_EQ(a.index(big), 4);
+      BOOST_TEST_EQ(a.index(inf), 4);
+      BOOST_TEST_EQ(a.index(std::numeric_limits<V>::quiet_NaN()), 4);
+    };
+    check(axis::regular<>{4, 1, 3}, true);
+    check(axis::regular<float>{4, 1, 3}, true);
+    check(axis::regular<double, def, def, op::overflow_t>{4, 1, 3}, true);
+    check(axis::regular<double, def, def, op::underflow_t>{4, 1, 3}, false);
+    check(axis::regular<double, def, def, op::none_t>{4, 1, 3}, false);
+    check(axis::regular<float, def, def, op::none_t>{4, 1, 3}, false);
+
+    // negative zero is in the first bin
+    BOOST_TEST_EQ(axis::regular<>(4, 0, 2).index(-0.0), 0);
+    BOOST_TEST_EQ(axis::regular<>(4, -2, 0).index(-0.0), 4);
   }
 
   // iterators

@@ -314,16 +314,18 @@ public:
         return static_cast<index_type>(z * size());
       }
     } else {
-      if (z < 1) {
-        if (z >= 0)
-          return static_cast<index_type>(z * size());
-        else
-          return -1;
-      }
+      // No early return, so that random data does not mispredict. The clamp keeps
+      // the conversion to int in range. NaN fails z < 1 and maps to size(). Do not
+      // use fmin and fmax here, they are library calls on some platforms.
+      auto zc = z < 1 ? z : 1;
+      zc = zc > 0 ? zc : 0;
+      index_type i =
+          static_cast<index_type>(zc * size()) - static_cast<index_type>(z < 0);
       // upper edge of last bin is inclusive if overflow bin is not present
-      if (!options_type::test(option::overflow) && z == 1) return size() - 1;
+      if (!options_type::test(option::overflow)) i = z == 1 ? size() - 1 : i;
+      return i;
     }
-    return size(); // also returned if x is NaN
+    return size(); // circular axis and x is not finite
   }
 
   /// Returns index and shift (if axis has grown) for the passed argument.
