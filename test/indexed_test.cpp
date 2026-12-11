@@ -265,6 +265,27 @@ void run_indexed_with_range_tests(Tag) {
     auto sum = std::accumulate(ir.begin(), ir.end(), 0.0);
     BOOST_TEST_EQ(sum, 1 + 2 + 2 + 3);
   }
+
+  // an axis without bins makes the inner range empty
+  {
+    auto empty = axis::integer<>(0, 0);
+    auto ax = axis::integer<>(0, 2);
+    auto an = axis::integer<int, axis::null_type, axis::option::none_t>(0, 2);
+
+    auto h1 = make(Tag(), empty, ax);
+    auto h2 = make(Tag(), ax, empty);
+    auto h3 = make(Tag(), an, empty);
+    BOOST_TEST(indexed(h1).begin() == indexed(h1).end());
+    BOOST_TEST(indexed(h2).begin() == indexed(h2).end());
+    BOOST_TEST(indexed(h3).begin() == indexed(h3).end());
+
+    auto r1 = indexed(h1, coverage::all);
+    BOOST_TEST_EQ(std::distance(r1.begin(), r1.end()), 8);
+
+    int range[2][2] = {{-1, 3}, {0, 0}};
+    auto r2 = indexed(h2, range);
+    BOOST_TEST(r2.begin() == r2.end());
+  }
 }
 
 int main() {

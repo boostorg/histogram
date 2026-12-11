@@ -155,25 +155,63 @@ void run_tests() {
     h(0.5, 1.5);
     h(1.5, 0.5);
     h(1.5, 1.5);
-    h(1.5, 2.5); // overflow on second axis
+    h(1.5, 3.5); // overflow on second axis
     h(2.5, 0.5); // overflow on first axis
 
     auto hx_all = project(h, coverage::all, 0_c);
     BOOST_TEST_EQ(hx_all.rank(), 1);
-    // all bins summed: 7 entries total
     BOOST_TEST_EQ(sum(hx_all), 7);
-    // hx has underflow + 2 bins + overflow
     BOOST_TEST_EQ(hx_all.at(-1), 1);
     BOOST_TEST_EQ(hx_all.at(0), 2);
     BOOST_TEST_EQ(hx_all.at(1), 3);
     BOOST_TEST_EQ(hx_all.at(2), 1);
 
+    // coverage::inner skips the flow bins of the removed axis only
     auto hx_inner = project(h, coverage::inner, 0_c);
     BOOST_TEST_EQ(hx_inner.rank(), 1);
-    // only inner bins of original histogram are summed
     BOOST_TEST_EQ(sum(hx_inner), 5);
+    BOOST_TEST_EQ(hx_inner.at(-1), 0);
     BOOST_TEST_EQ(hx_inner.at(0), 2);
-    BOOST_TEST_EQ(hx_inner.at(1), 3);
+    BOOST_TEST_EQ(hx_inner.at(1), 2);
+    BOOST_TEST_EQ(hx_inner.at(2), 1);
+
+    // no axis is removed, so nothing is skipped
+    BOOST_TEST_EQ(project(h, coverage::inner, 1_c, 0_c), project(h, 1_c, 0_c));
+  }
+
+  // removed axis without bins: coverage::inner has nothing to sum
+  {
+    auto h1 = make(Tag(), axis::regular<>(2, 0.0, 2.0), axis::integer<>(0, 0));
+    auto h2 = make(Tag(), axis::integer<>(0, 0), axis::regular<>(2, 0.0, 2.0));
+    for (auto x : {-1.0, 0.5, 1.5, 2.5}) {
+      h1(x, x < 1 ? -1 : 0);
+      h2(x < 1 ? -1 : 0, x);
+    }
+    BOOST_TEST_EQ(sum(project(h1, coverage::all, 0_c)), 4);
+    BOOST_TEST_EQ(sum(project(h2, coverage::all, 1_c)), 4);
+    BOOST_TEST_EQ(sum(project(h1, coverage::inner, 0_c)), 0);
+    BOOST_TEST_EQ(sum(project(h2, coverage::inner, 1_c)), 0);
+    BOOST_TEST_EQ(sum(project(h1, coverage::inner, std::vector<int>{0})), 0);
+    BOOST_TEST_EQ(sum(project(h2, coverage::inner, std::vector<int>{1})), 0);
+  }
+
+  // mixed flow options and reordered remaining axes
+  {
+    using under = axis::integer<int, axis::null_type, axis::option::underflow_t>;
+    using over = axis::integer<int, axis::null_type, axis::option::overflow_t>;
+    auto h = make(Tag(), under(0, 2), axis::integer<>(0, 2), over(0, 2));
+    int w = 0;
+    for (int i = -1; i < 3; ++i)
+      for (int j = -1; j < 3; ++j)
+        for (int k = -1; k < 3; ++k) h(i, j, k, weight(++w));
+
+    auto ref = project(h, 2_c, 0_c);
+    ref.reset();
+    for (auto&& x : indexed(h, coverage::all))
+      if (0 <= x.index(1) && x.index(1) < 2) ref.at(x.index(2), x.index(0)) += *x;
+
+    BOOST_TEST_EQ(project(h, coverage::inner, 2_c, 0_c), ref);
+    BOOST_TEST_EQ(project(h, coverage::inner, std::vector<int>{2, 0}), ref);
   }
 }
 
@@ -232,6 +270,27 @@ void run_dynamic_tests() {
     BOOST_TEST_EQ(sum(hx_inner), 6);
     BOOST_TEST_EQ(hx_inner.at(0), 2);
     BOOST_TEST_EQ(hx_inner.at(1), 4);
+
+    {
+      auto hf =
+          make(dynamic_tag(), axis::regular<>(2, 0.0, 2.0), axis::regular<>(3, 0.0, 3.0));
+      hf(-1, -1); // underflow,underflow
+      hf(0.5, 0.5);
+      hf(1.5, 3.5); // overflow on second axis
+      hf(2.5, 0.5); // overflow on first axis
+
+      // coverage::inner skips the flow bins of the removed axis only
+      x = {0};
+      auto hfx = project(hf, coverage::inner, x);
+      BOOST_TEST_EQ(sum(hfx), 2);
+      BOOST_TEST_EQ(hfx.at(-1), 0);
+      BOOST_TEST_EQ(hfx.at(0), 1);
+      BOOST_TEST_EQ(hfx.at(1), 0);
+      BOOST_TEST_EQ(hfx.at(2), 1);
+
+      x = {1, 0};
+      BOOST_TEST_EQ(project(hf, coverage::inner, x), project(hf, x));
+    }
 
     // indices must be unique
     x = {0, 0};
