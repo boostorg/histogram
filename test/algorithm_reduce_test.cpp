@@ -45,6 +45,9 @@ void run_tests() {
 
     // not allowed: invalid axis index
     BOOST_TEST_THROWS((void)reduce(h, slice(10, 2, 3)), std::invalid_argument);
+    // not allowed: more positional commands than axes
+    BOOST_TEST_THROWS((void)reduce(h, rebin(1), rebin(1), rebin(1)),
+                      std::invalid_argument);
     // two slice requests for same axis not allowed
     BOOST_TEST_THROWS((void)reduce(h, slice(1, 0, 2), slice(1, 1, 3)),
                       std::invalid_argument);
