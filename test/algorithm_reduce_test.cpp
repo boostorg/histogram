@@ -12,14 +12,18 @@
 #include <boost/histogram/axis/ostream.hpp>
 #include <boost/histogram/axis/regular.hpp>
 #include <boost/histogram/axis/variable.hpp>
+#include <boost/histogram/axis/variant.hpp>
+#include <boost/histogram/literals.hpp>
 #include <boost/histogram/ostream.hpp>
 #include <boost/histogram/unsafe_access.hpp>
+#include <tuple>
 #include <vector>
 #include "histogram.hpp"
 #include "throw_exception.hpp"
 
 using namespace boost::histogram;
 using namespace boost::histogram::algorithm;
+using namespace boost::histogram::literals;
 
 struct unreducible {
   axis::index_type index(int) const { return 0; }
@@ -520,9 +524,38 @@ void run_tests() {
   }
 }
 
+void run_variant_in_tuple_tests() {
+  using R = axis::regular<double>;
+  using CI = axis::category<int, axis::empty_type>;
+  using VA = axis::variant<R, CI>;
+
+  auto h = histogram<std::tuple<VA, R>>(std::make_tuple(VA(R(4, 0, 4)), R(2, 0, 2)));
+  h(0.5, 0.5);
+  h(1.5, 1.5);
+  h(2.5, 0.5);
+
+  auto hr = reduce(h, rebin(0, 2), shrink(1, 0, 1));
+  BOOST_TEST_EQ(hr.axis(0_c), VA(R(2, 0, 4)));
+  BOOST_TEST_EQ(hr.axis(1_c), R(1, 0, 1));
+  BOOST_TEST_EQ(hr.at(0, 0), 1);
+  BOOST_TEST_EQ(hr.at(1, 0), 1);
+  BOOST_TEST_EQ(hr.at(0, 1), 1);
+
+  auto hc = histogram<std::tuple<VA>>(std::make_tuple(VA(CI{{1, 2, 3}})));
+  hc(1);
+  hc(3);
+  auto hp = reduce(hc, pick({2, 0}));
+  BOOST_TEST_EQ(hp.axis(0_c), VA(CI{{3, 1}}));
+  BOOST_TEST_EQ(hp.at(0), 1);
+  BOOST_TEST_EQ(hp.at(1), 1);
+
+  BOOST_TEST_THROWS((void)reduce(h, pick(0, {1})), std::invalid_argument);
+}
+
 int main() {
   run_tests<static_tag>();
   run_tests<dynamic_tag>();
+  run_variant_in_tuple_tests();
 
   return boost::report_errors();
 }

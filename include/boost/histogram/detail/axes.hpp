@@ -46,7 +46,7 @@ void for_each_axis_impl(dynamic_size, T& t, Unary& p) {
 
 template <class N, class T, class Unary>
 void for_each_axis_impl(N, T& t, Unary& p) {
-  mp11::tuple_for_each(t, p);
+  mp11::tuple_for_each(t, [&p](auto& a) { axis::visit(p, a); });
 }
 
 // also matches const T and const Unary
@@ -103,9 +103,22 @@ auto make_empty_dynamic_axes(const std::tuple<Ts...>&) {
   return std::vector<mp_if_c<(mp_size<L>::value == 1), mp_first<L>, L>>{};
 }
 
+template <class Functor, class A>
+decltype(auto) axes_transform_one(Functor& f, std::size_t i, const A& a) {
+  return f(i, a);
+}
+
+// apply functor to the axis held by the variant; the variant type does not change
+template <class Functor, class... Ts>
+axis::variant<Ts...> axes_transform_one(Functor& f, std::size_t i,
+                                        const axis::variant<Ts...>& a) {
+  return axis::visit([&f, i](const auto& x) -> axis::variant<Ts...> { return f(i, x); },
+                     a);
+}
+
 template <class T, class Functor, std::size_t... Is>
 auto axes_transform_impl(const T& t, Functor&& f, mp11::index_sequence<Is...>) {
-  return std::make_tuple(f(Is, std::get<Is>(t))...);
+  return std::make_tuple(axes_transform_one(f, Is, std::get<Is>(t))...);
 }
 
 // warning: sequential order of functor execution is platform-dependent!
