@@ -62,6 +62,9 @@ class histogram : detail::mutex_base<Axes, Storage> {
   static_assert(std::is_same<std::decay_t<Storage>, Storage>::value,
                 "Storage may not be a reference or const or volatile");
   static_assert(mp11::mp_size<Axes>::value > 0, "at least one axis required");
+  static_assert(!detail::is_tuple_with_axis_variant<Axes>::value,
+                "axis::variant in a std::tuple of axes is not supported; "
+                "use std::vector<axis::variant<...>> instead");
 
 public:
   using axes_type = Axes;

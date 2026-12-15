@@ -4,7 +4,6 @@
 // (See accompanying file LICENSE_1_0.txt
 // or copy at http://www.boost.org/LICENSE_1_0.txt)
 
-#include <boost/histogram/algorithm/reduce.hpp>
 #include <boost/histogram/axis/integer.hpp>
 #include <boost/histogram/axis/regular.hpp>
 #include <boost/histogram/axis/variant.hpp>
@@ -19,5 +18,5 @@ int main() {
 
   // axis::variant in a tuple is not supported, use a vector of variants
   auto h = histogram<std::tuple<VA>>(std::make_tuple(VA(R(4, 0, 4))));
-  (void)algorithm::reduce(h, algorithm::rebin(2));
+  (void)h;
 }

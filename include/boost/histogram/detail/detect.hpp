@@ -172,6 +172,13 @@ template <class T>
 using is_any_axis = mp11::mp_or<is_axis<T>, is_axis_variant<T>>;
 
 template <class T>
+struct is_tuple_with_axis_variant : std::false_type {};
+
+template <class... Ts>
+struct is_tuple_with_axis_variant<std::tuple<Ts...>>
+    : mp11::mp_or<is_axis_variant<Ts>...> {};
+
+template <class T>
 using is_sequence_of_axis = mp11::mp_and<is_iterable<T>, is_axis<mp11::mp_first<T>>>;
 
 template <class T>
