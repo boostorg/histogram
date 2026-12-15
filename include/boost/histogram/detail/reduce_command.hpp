@@ -52,9 +52,10 @@ inline void normalize_reduce_commands(span<reduce_command> out,
   unsigned iaxis = 0;
   for (const auto& o_in : in) {
     assert(o_in.merge > 0);
-    if (o_in.iaxis != reduce_command::unset && o_in.iaxis >= out.size())
+    const unsigned i = o_in.iaxis == reduce_command::unset ? iaxis : o_in.iaxis;
+    if (i >= out.size())
       BOOST_THROW_EXCEPTION(std::invalid_argument("invalid axis index"));
-    auto& o_out = out.begin()[o_in.iaxis == reduce_command::unset ? iaxis : o_in.iaxis];
+    auto& o_out = out.begin()[i];
     if (o_out.merge == 0) {
       o_out = o_in;
     } else {
@@ -66,8 +67,7 @@ inline void normalize_reduce_commands(span<reduce_command> out,
           o_in.range == reduce_command::range_t::indices_list ||
           o_out.range == reduce_command::range_t::indices_list)
         BOOST_THROW_EXCEPTION(std::invalid_argument(
-            "multiple conflicting reduce commands for axis " +
-            std::to_string(o_in.iaxis == reduce_command::unset ? iaxis : o_in.iaxis)));
+            "multiple conflicting reduce commands for axis " + std::to_string(i)));
       if (o_in.range != reduce_command::range_t::none) {
         o_out.range = o_in.range;
         o_out.begin = o_in.begin;
