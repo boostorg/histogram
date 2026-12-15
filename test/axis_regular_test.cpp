@@ -9,6 +9,7 @@
 #include <boost/histogram/axis/regular.hpp>
 #include <limits>
 #include <sstream>
+#include <stdexcept>
 #include <type_traits>
 #include "axis.hpp"
 #include "is_close.hpp"
@@ -29,6 +30,8 @@ int main() {
   {
     BOOST_TEST_THROWS(axis::regular<>(1, 0, 0), std::invalid_argument);
     BOOST_TEST_THROWS(axis::regular<>(0, 0, 1), std::invalid_argument);
+    BOOST_TEST_THROWS_MSG(axis::regular<>(1, -1e308, 1e308), std::invalid_argument,
+                          "range of axis is not finite");
   }
 
   // ctors and assignment
@@ -117,6 +120,12 @@ int main() {
     BOOST_TEST_EQ(a.index(std::numeric_limits<double>::infinity()), 2);
 
     BOOST_TEST_THROWS((axis::regular<double, tr::log>{2, -1, 0}), std::invalid_argument);
+
+    BOOST_TEST_THROWS_MSG((axis::regular<double, tr::log>{2, 0, 1}), std::invalid_argument,
+                          "forward transform of start is not finite");
+    BOOST_TEST_THROWS_MSG((axis::regular<double, tr::log>{2, 1, -1}), std::invalid_argument,
+                          "forward transform of stop is not finite");
+    BOOST_TEST_NO_THROW((axis::regular<double, tr::log>{2, 1e-300, 1e300}));
 
     BOOST_TEST_CSTR_EQ(
         str(a).c_str(),
