@@ -330,8 +330,9 @@ public:
     auto r_begin = std::begin(range);
     assert(std::distance(r_begin, std::end(range)) == static_cast<int>(hist.rank()));
 
+    bool empty = false;
     begin_.indices_.hist_->for_each_axis([ca = begin_.indices_.begin(), r_begin,
-                                          stride = std::size_t{1},
+                                          stride = std::size_t{1}, &empty,
                                           this](const auto& a) mutable {
       const auto size = a.size();
 
@@ -343,6 +344,7 @@ public:
       ca->end = (std::min)(stop, detail::get<1>(*r_begin));
       assert(ca->begin <= ca->end);
       ca->idx = ca->begin;
+      if (ca->begin == ca->end) empty = true;
 
       ca->begin_skip = static_cast<std::size_t>(ca->begin - start) * stride;
       ca->end_skip = static_cast<std::size_t>(stop - ca->end) * stride;
@@ -354,8 +356,8 @@ public:
       ++ca;
       ++r_begin;
     });
-    // check if selected range is empty
-    if (end_.iter_ < begin_.iter_) {
+    // the iterator comparison does not detect all empty ranges
+    if (empty || end_.iter_ < begin_.iter_) {
       begin_ = end_;
     } else {
       // reset end_ to hist.end(), since end_skips are done in operator++
