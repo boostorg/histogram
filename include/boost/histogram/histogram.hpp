@@ -29,6 +29,7 @@
 #include <boost/mp11/list.hpp>
 #include <boost/mp11/tuple.hpp>
 #include <boost/throw_exception.hpp>
+#include <cassert>
 #include <mutex>
 #include <stdexcept>
 #include <tuple>

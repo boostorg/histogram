@@ -15,6 +15,7 @@
 #include <boost/histogram/detail/priority.hpp>
 #include <boost/histogram/detail/term_info.hpp>
 #include <boost/histogram/indexed.hpp>
+#include <cassert>
 #include <cmath>
 #include <iomanip>
 #include <ios>

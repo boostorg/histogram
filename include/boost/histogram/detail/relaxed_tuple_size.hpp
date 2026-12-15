@@ -7,6 +7,7 @@
 #ifndef BOOST_HISTOGRAM_DETAIL_RELAXED_TUPLE_SIZE_HPP
 #define BOOST_HISTOGRAM_DETAIL_RELAXED_TUPLE_SIZE_HPP
 
+#include <tuple>
 #include <type_traits>
 
 namespace boost {

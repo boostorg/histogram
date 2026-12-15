@@ -16,6 +16,7 @@
 #include <boost/histogram/detail/operators.hpp>
 #include <boost/histogram/fwd.hpp>
 #include <boost/histogram/unsafe_access.hpp>
+#include <cassert>
 #include <iterator>
 #include <type_traits>
 #include <utility> // std::get
