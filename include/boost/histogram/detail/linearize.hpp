@@ -10,6 +10,7 @@
 #include <boost/histogram/axis/option.hpp>
 #include <boost/histogram/axis/traits.hpp>
 #include <boost/histogram/axis/variant.hpp>
+#include <boost/histogram/detail/axes.hpp>
 #include <boost/histogram/detail/optional_index.hpp>
 #include <boost/histogram/fwd.hpp>
 #include <boost/histogram/multi_index.hpp>

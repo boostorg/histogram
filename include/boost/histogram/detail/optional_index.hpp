@@ -8,6 +8,7 @@
 #define BOOST_HISTOGRAM_DETAIL_OPTIONAL_INDEX_HPP
 
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 
 namespace boost {

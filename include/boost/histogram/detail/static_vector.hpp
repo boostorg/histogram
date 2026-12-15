@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <boost/throw_exception.hpp>
+#include <cassert>
+#include <cstddef>
 #include <stdexcept>
 
 namespace boost {

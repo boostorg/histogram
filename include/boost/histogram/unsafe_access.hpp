@@ -8,6 +8,7 @@
 #define BOOST_HISTOGRAM_UNSAFE_ACCESS_HPP
 
 #include <boost/histogram/detail/axes.hpp>
+#include <cassert>
 #include <type_traits>
 
 namespace boost {

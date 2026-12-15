@@ -7,6 +7,7 @@
 #ifndef BOOST_HISTOGRAM_DETAIL_PRIORITY_HPP
 #define BOOST_HISTOGRAM_DETAIL_PRIORITY_HPP
 
+#include <cstddef>
 #include <cstdint>
 
 namespace boost {
