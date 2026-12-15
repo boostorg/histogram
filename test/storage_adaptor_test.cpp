@@ -264,6 +264,24 @@ int main() {
     BOOST_TEST_IS_CLOSE(a[0].variance(), c.variance(), 1e-3);
   }
 
+  // sample fill with map-based storage_adaptor
+  {
+    using cell_t = accumulators::weighted_mean<double>;
+    auto a = storage_adaptor<std::map<std::size_t, cell_t>>();
+    a.reset(2);
+    a[1](/* sample */ 1);
+    a[1](weight(2), /* sample */ 2);
+
+    cell_t c;
+    c(1);
+    c(weight(2), 2);
+
+    const auto& ca = a;
+    BOOST_TEST_EQ(ca[0].sum_of_weights(), 0);
+    BOOST_TEST_EQ(ca[1].sum_of_weights(), c.sum_of_weights());
+    BOOST_TEST_IS_CLOSE(ca[1].value(), c.value(), 1e-3);
+  }
+
   // exceeding array capacity
   {
     auto a = storage_adaptor<std::array<int, 10>>();
