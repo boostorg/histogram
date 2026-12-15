@@ -10,7 +10,6 @@
 #include <limits>
 #include <sstream>
 #include <stdexcept>
-#include <string>
 #include <type_traits>
 #include "axis.hpp"
 #include "is_close.hpp"
@@ -31,14 +30,8 @@ int main() {
   {
     BOOST_TEST_THROWS(axis::regular<>(1, 0, 0), std::invalid_argument);
     BOOST_TEST_THROWS(axis::regular<>(0, 0, 1), std::invalid_argument);
-#ifndef BOOST_NO_EXCEPTIONS
-    try {
-      axis::regular<>(1, -1e308, 1e308);
-      BOOST_ERROR("no exception");
-    } catch (const std::invalid_argument& e) {
-      BOOST_TEST_CSTR_EQ(e.what(), "range of axis is not finite");
-    }
-#endif
+    BOOST_TEST_THROWS_MSG(axis::regular<>(1, -1e308, 1e308), std::invalid_argument,
+                          "range of axis is not finite");
   }
 
   // ctors and assignment
@@ -128,17 +121,11 @@ int main() {
 
     BOOST_TEST_THROWS((axis::regular<double, tr::log>{2, -1, 0}), std::invalid_argument);
 
-#ifndef BOOST_NO_EXCEPTIONS
-    auto what = [](double start, double stop) -> std::string {
-      try {
-        axis::regular<double, tr::log>{2, start, stop};
-      } catch (const std::invalid_argument& e) { return e.what(); }
-      return {};
-    };
-    BOOST_TEST_EQ(what(0, 1), "forward transform of start is not finite");
-    BOOST_TEST_EQ(what(1, -1), "forward transform of stop is not finite");
-    BOOST_TEST_EQ(what(1e-300, 1e300), "");
-#endif
+    BOOST_TEST_THROWS_MSG((axis::regular<double, tr::log>{2, 0, 1}), std::invalid_argument,
+                          "forward transform of start is not finite");
+    BOOST_TEST_THROWS_MSG((axis::regular<double, tr::log>{2, 1, -1}), std::invalid_argument,
+                          "forward transform of stop is not finite");
+    BOOST_TEST_NO_THROW((axis::regular<double, tr::log>{2, 1e-300, 1e300}));
 
     BOOST_TEST_CSTR_EQ(
         str(a).c_str(),
