@@ -399,6 +399,9 @@ Histogram reduce(const Histogram& hist, const Iterable& options) {
   auto axes =
       detail::axes_transform(old_axes, [&opts](std::size_t iaxis, const auto& a_in) {
         using A = std::decay_t<decltype(a_in)>;
+        static_assert(!detail::is_axis_variant<A>::value,
+                      "reduce does not support axis::variant in a std::tuple of axes; "
+                      "use std::vector<axis::variant<...>> instead");
         using AO = axis::traits::get_options<A>;
         auto& o = opts[iaxis];
         o.is_ordered = axis::traits::ordered(a_in);

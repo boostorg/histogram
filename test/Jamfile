@@ -146,6 +146,7 @@ alias failure :
     [ compile-fail histogram_fail3.cpp ]
     [ compile-fail histogram_fail4.cpp ]
     [ compile-fail algorithm_reduce_pick_fail.cpp ]
+    [ compile-fail algorithm_reduce_variant_in_tuple_fail.cpp ]
     ;
 
 alias threading :
