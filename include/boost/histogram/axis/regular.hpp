@@ -233,9 +233,15 @@ public:
     static_assert(!(options.test(option::circular) && options.test(option::growth)),
                   "circular and growth options are mutually exclusive");
     if (size() <= 0) BOOST_THROW_EXCEPTION(std::invalid_argument("bins > 0 required"));
-    if (!std::isfinite(min_) || !std::isfinite(delta_))
+    if (!std::isfinite(min_))
       BOOST_THROW_EXCEPTION(
-          std::invalid_argument("forward transform of start or stop invalid"));
+          std::invalid_argument("forward transform of start is not finite"));
+    if (!std::isfinite(delta_)) {
+      if (!std::isfinite(this->forward(detail::get_scale(stop))))
+        BOOST_THROW_EXCEPTION(
+            std::invalid_argument("forward transform of stop is not finite"));
+      BOOST_THROW_EXCEPTION(std::invalid_argument("range of axis is not finite"));
+    }
     if (delta_ == 0)
       BOOST_THROW_EXCEPTION(std::invalid_argument("range of axis is zero"));
   }
