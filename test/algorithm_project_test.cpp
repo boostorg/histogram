@@ -160,7 +160,9 @@ void run_tests() {
 
     auto hx_all = project(h, coverage::all, 0_c);
     BOOST_TEST_EQ(hx_all.rank(), 1);
+    // all bins summed: 7 entries total
     BOOST_TEST_EQ(sum(hx_all), 7);
+    // hx has underflow + 2 bins + overflow
     BOOST_TEST_EQ(hx_all.at(-1), 1);
     BOOST_TEST_EQ(hx_all.at(0), 2);
     BOOST_TEST_EQ(hx_all.at(1), 3);
