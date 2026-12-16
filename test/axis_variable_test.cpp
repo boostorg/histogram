@@ -7,6 +7,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/histogram/axis/ostream.hpp>
 #include <boost/histogram/axis/variable.hpp>
+#include <cmath>
 #include <limits>
 #include <sstream>
 #include <type_traits>
@@ -136,6 +137,70 @@ int main() {
     BOOST_TEST_EQ(a.value(0.5), 0.5);
     BOOST_TEST_EQ(a.value(1.5), 2);
     BOOST_TEST_EQ(a.value(2.5), 3.5);
+  }
+
+  // axis::variable circular with float, see issue #380
+  {
+    using A = axis::variable<float, axis::null_type, op::circular_t>;
+    constexpr auto finf = std::numeric_limits<float>::infinity();
+    constexpr auto fnan = std::numeric_limits<float>::quiet_NaN();
+
+    // period 199999999 is not representable as float
+    A a{1.f, 1e8f, 2e8f};
+    BOOST_TEST_EQ(a.index(1.f), 0);
+    BOOST_TEST_EQ(a.index(1e8f), 1);
+    BOOST_TEST_EQ(a.index(2e8f), 0);
+    BOOST_TEST_EQ(a.index(4e8f), 0);  // wraps to 2
+    BOOST_TEST_EQ(a.index(0.f), 1);   // wraps to 199999999
+    BOOST_TEST_EQ(a.index(-1e8f), 0); // wraps to 99999999, just below edge
+    BOOST_TEST_EQ(a.index(finf), 2);
+    BOOST_TEST_EQ(a.index(-finf), 2);
+    BOOST_TEST_EQ(a.index(fnan), 2);
+
+    A b{-2e8f, -1e8f, -1.f};
+    BOOST_TEST_EQ(b.index(-2e8f), 0);
+    BOOST_TEST_EQ(b.index(-1e8f), 1);
+    BOOST_TEST_EQ(b.index(-1.f), 0);
+    BOOST_TEST_EQ(b.index(0.f), 0);   // wraps to -199999999
+    BOOST_TEST_EQ(b.index(-4e8f), 1); // wraps to -2
+
+    // offset is large compared to period
+    A c{100000000.f, 100000008.f, 100000024.f};
+    BOOST_TEST_EQ(c.index(-16.f), 1); // wraps to 100000016
+    BOOST_TEST_EQ(c.index(-8.f), 0);  // wraps to 100000000
+    BOOST_TEST_EQ(c.index(0.f), 1);   // wraps to 100000008
+    BOOST_TEST_EQ(c.index(16.f), 0);  // wraps to 100000000
+
+    // tiny distance to an edge must not be rounded away
+    A d{1.f, 2.f, 3.f};
+    BOOST_TEST_EQ(d.index(-1e-30f), 0); // just below 2
+    BOOST_TEST_EQ(d.index(0.f), 1);
+    BOOST_TEST_EQ(d.index(1e-30f), 1);
+    A e{-1.f, 0.f, 1.f};
+    BOOST_TEST_EQ(e.index(-1e-30f), 0);
+
+    // large magnitude
+    A f{0.f, 1.f, 2.f, 3.f};
+    BOOST_TEST_EQ(f.index(std::ldexp(1.f, 100)), 1);
+    BOOST_TEST_EQ(f.index(std::ldexp(1.f, 101)), 2);
+    BOOST_TEST_EQ(f.index(-std::ldexp(1.f, 100)), 2);
+    BOOST_TEST_EQ(f.index(-std::ldexp(1.f, 101)), 1);
+
+    // period overflows float, but not double
+    A g{-3e38f, 0.f, 3e38f};
+    BOOST_TEST_EQ(g.index(-1.f), 0);
+    BOOST_TEST_EQ(g.index(1.f), 1);
+    BOOST_TEST_EQ(g.index(3.2e38f), 0); // wraps to about -2.8e38
+
+    // infinite period: all values are out of range
+    A h{-finf, 0.f, finf};
+    BOOST_TEST_EQ(h.index(0.f), 2);
+
+    // The endpoints differ too much in magnitude for an exact double period.
+    const auto tiny = std::ldexp(1.f, -40);
+    const auto large = std::ldexp(1.f, 40);
+    BOOST_TEST_EQ(A({tiny, 1.f, large}).index(0.f), 1);
+    BOOST_TEST_EQ(A({-large, -1.f, -tiny}).index(0.f), 0);
   }
 
   // axis::regular with growth

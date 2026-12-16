@@ -175,15 +175,8 @@ public:
 
   /// Return index for value argument.
   index_type index(value_type x) const noexcept {
-    if (options_type::test(option::circular)) {
-      const auto a = vec_[0];
-      const auto b = vec_[size()];
-      x -= std::floor((x - a) / (b - a)) * (b - a);
-    }
-    // upper edge of last bin is inclusive if overflow bin is not present
-    if (!options_type::test(option::overflow) && x == vec_.back()) return size() - 1;
-    return static_cast<index_type>(std::upper_bound(vec_.begin(), vec_.end(), x) -
-                                   vec_.begin() - 1);
+    if (options_type::test(option::circular)) return search(wrap(x));
+    return search(x);
   }
 
   std::pair<index_type, index_type> update(value_type x) noexcept {
@@ -258,6 +251,55 @@ public:
   }
 
 private:
+  // Bin lookup; if the axis is circular, x must already be wrapped.
+  template <class T>
+  index_type search(T x) const noexcept {
+    // upper edge of last bin is inclusive if overflow bin is not present
+    if (!options_type::test(option::overflow) && x == vec_.back()) return size() - 1;
+    return static_cast<index_type>(std::upper_bound(vec_.begin(), vec_.end(), x) -
+                                   vec_.begin() - 1);
+  }
+
+  // Wrap x into the axis range; gives NaN if x or the period is not finite.
+  template <class T>
+  T wrap(T x) const noexcept {
+    const auto a = vec_[0];
+    const auto b = vec_[size()];
+    return x - std::floor((x - a) / (b - a)) * (b - a);
+  }
+
+  // Keep the wrapped coordinate in double so rounding to float cannot move it
+  // across a bin edge.
+  double wrap(float x) const noexcept {
+    const double a = vec_[0];
+    const double b = vec_[size()];
+    // The checks below need the rounded values even with reassociation enabled.
+    const volatile double rounded_period = b - a;
+    const double period = rounded_period;
+    if (!std::isfinite(x) || !std::isfinite(period))
+      return std::numeric_limits<double>::quiet_NaN();
+    // Recover the smaller endpoint to check that subtracting it lost no bits.
+    const bool exact_period =
+        std::abs(a) <= std::abs(b) ? b - period == a : a + period == b;
+    if (!exact_period) return wrap<float>(x);
+    if (a <= x && x < b) return x;
+    if (x == b) return a;
+    // find base, a multiple of period, so that a <= base + rx < b
+    const double rx = std::fmod(static_cast<double>(x), period);
+    double ra = std::fmod(a, period);
+    if (ra < 0) ra += period;
+    double base = a - ra;
+    if (rx < ra - period)
+      base += 2 * period;
+    else if (rx < ra)
+      base += period;
+    const volatile double rounded_sum = base + rx;
+    double r = rounded_sum;
+    // if the sum was rounded up, step down so that r does not land on a higher edge
+    if (r - base > rx) r = std::nextafter(r, a);
+    return a <= r && r < b ? r : a;
+  }
+
   vector_type vec_;
 
   template <class V, class M, class O, class A>
