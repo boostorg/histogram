@@ -361,6 +361,8 @@ boost::histogram::histogram<
 >
 ```
 
+Only the vector form supports `axis::variant`.
+
 [endsect] [/Using histograms in APIs]
 
 [section:expert Advanced usage]

@@ -54,7 +54,8 @@ namespace histogram {
   histograms, which is convenient and faster than hand-written loops for multi-dimensional
   histograms.
 
-  @tparam Axes std::tuple of axis types OR std::vector of an axis type or axis::variant
+  @tparam Axes std::tuple of concrete axis types OR std::vector of an axis type or of
+  axis::variant
   @tparam Storage class that implements the storage interface
  */
 template <class Axes, class Storage>
