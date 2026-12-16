@@ -273,7 +273,9 @@ private:
   double wrap(float x) const noexcept {
     const double a = vec_[0];
     const double b = vec_[size()];
-    const double period = b - a;
+    // The checks below need the rounded values even with reassociation enabled.
+    const volatile double rounded_period = b - a;
+    const double period = rounded_period;
     if (!std::isfinite(x) || !std::isfinite(period))
       return std::numeric_limits<double>::quiet_NaN();
     // Recover the smaller endpoint to check that subtracting it lost no bits.
@@ -291,7 +293,8 @@ private:
       base += 2 * period;
     else if (rx < ra)
       base += period;
-    double r = base + rx;
+    const volatile double rounded_sum = base + rx;
+    double r = rounded_sum;
     // if the sum was rounded up, step down so that r does not land on a higher edge
     if (r - base > rx) r = std::nextafter(r, a);
     return a <= r && r < b ? r : a;
