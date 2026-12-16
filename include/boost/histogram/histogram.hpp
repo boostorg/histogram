@@ -54,7 +54,8 @@ namespace histogram {
   histograms, which is convenient and faster than hand-written loops for multi-dimensional
   histograms.
 
-  @tparam Axes std::tuple of axis types OR std::vector of an axis type or axis::variant
+  @tparam Axes std::tuple of concrete axis types OR std::vector of an axis type or of
+  axis::variant
   @tparam Storage class that implements the storage interface
  */
 template <class Axes, class Storage>
@@ -62,6 +63,9 @@ class histogram : detail::mutex_base<Axes, Storage> {
   static_assert(std::is_same<std::decay_t<Storage>, Storage>::value,
                 "Storage may not be a reference or const or volatile");
   static_assert(mp11::mp_size<Axes>::value > 0, "at least one axis required");
+  static_assert(!detail::is_tuple_with_axis_variant<Axes>::value,
+                "axis::variant in a std::tuple of axes is not supported; "
+                "use std::vector<axis::variant<...>> instead");
 
 public:
   using axes_type = Axes;
