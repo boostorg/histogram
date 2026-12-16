@@ -1,11 +1,45 @@
 [/
-            Copyright Hans Dembinski 2018 - 2019.
+            Copyright Hans Dembinski 2018 - 2026.
    Distributed under the Boost Software License, Version 1.0.
       (See accompanying file LICENSE_1_0.txt or copy at
             https://www.boost.org/LICENSE_1_0.txt)
 ]
 
 [section:changelog Changelog]
+
+[heading Boost 1.93]
+
+* New features
+  * `algorithm::project` accepts an optional `algorithm::coverage` argument before the axis indices; `coverage::inner` excludes flow bins from the sum
+  * `operator+=` and `operator-=` on histograms with map-based (sparse) storage visit only the stored cells, so the result stays sparse
+* Bug fixes
+  * Fixed `fill` with a scalar argument broadcast after an axis that does not include all values: valid entries were discarded when the first entry was out of bounds (scikit-hep/boost-histogram#960)
+  * Fixed `axis::variable::value` for circular axes, which swapped the integer and fractional parts
+  * Fixed undefined behavior in `indexed` for histograms with zero axes; this also fixes `algorithm::sum` with `coverage::inner` and `algorithm::empty` for these histograms
+  * Fixed map-based storage with accumulators as cell values
+  * Adding or subtracting zero no longer creates cells in map-based storage
+  * Fixed ambiguous comparisons between two const `indexed` accessors, or between an accessor and a cell reference of `unlimited_storage`
+  * Fixed compilation of accumulators with sample arguments in C++23, where `std::tuple` rejects references that bind to temporaries
+  * `indexed_range::accessor` is now move constructible, which libc++ 21 needs for `std::generate`
+* Performance
+  * `algorithm::reduce` computes the reduced axis extent once per axis instead of once per cell, about 5-10% faster on large histograms
+* Build
+  * CMake 3.10 is the minimum again; policies are set up to CMake 4.4
+  * Moved b2 warning flags and hidden visibility from `build.jam` to the test and example Jamfiles, so they do not leak into the install targets of the Boost superproject
+  * Removed the dependency on Boost.StaticAssert, which was merged into Boost.Config
+* Documentation fixes for template parameter names in Doxygen comments
+
+[heading Boost 1.92]
+
+* No changes.
+
+[heading Boost 1.91]
+
+* No changes.
+
+[heading Boost 1.90]
+
+* Fixed use of uninitialized data when the console width query for `ostream` output fails
 
 [heading Boost 1.89]
 
