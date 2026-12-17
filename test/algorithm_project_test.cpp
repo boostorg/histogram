@@ -12,6 +12,8 @@
 #include <boost/histogram/axis/regular.hpp>
 #include <boost/histogram/literals.hpp>
 #include <boost/histogram/ostream.hpp>
+#include <iterator>
+#include <sstream>
 #include <vector>
 #include "histogram.hpp"
 #include "throw_exception.hpp"
@@ -19,6 +21,13 @@
 using namespace boost::histogram;
 using namespace boost::histogram::literals; // to get _c suffix
 using namespace boost::histogram::algorithm;
+
+// Unsized input range: a second traversal would see an exhausted stream.
+struct axis_indices {
+  std::istream& input;
+  auto begin() const { return std::istream_iterator<unsigned>(input); }
+  auto end() const { return std::istream_iterator<unsigned>(); }
+};
 
 template <typename Tag>
 void run_tests() {
@@ -214,6 +223,11 @@ void run_tests() {
 
     BOOST_TEST_EQ(project(h, coverage::inner, 2_c, 0_c), ref);
     BOOST_TEST_EQ(project(h, coverage::inner, std::vector<int>{2, 0}), ref);
+
+    std::istringstream input("2 0");
+    BOOST_TEST_EQ(project(h, coverage::inner, axis_indices{input}), ref);
+    const unsigned order[] = {2, 0};
+    BOOST_TEST_EQ(project(h, order), project(h, 2_c, 0_c));
   }
 }
 

@@ -107,26 +107,31 @@ auto project(const histogram<A, S>& h, coverage cov, const Iterable& c) {
   using namespace boost::mp11;
   const auto& old_axes = unsafe_access::axes(h);
 
-  // axes is always std::vector<...>, even if A is tuple
-  auto axes = detail::make_empty_dynamic_axes(old_axes);
-  axes.reserve(c.size());
+  // The input range may be single-pass. Save its order once, not once per bin.
+  auto order = detail::make_stack_buffer<unsigned>(old_axes);
   auto seen = detail::make_stack_buffer(old_axes, false);
+  unsigned rank = 0;
   for (auto d : c) {
     if (static_cast<unsigned>(d) >= h.rank())
       BOOST_THROW_EXCEPTION(std::invalid_argument("invalid axis index"));
     if (seen[d]) BOOST_THROW_EXCEPTION(std::invalid_argument("indices are not unique"));
     seen[d] = true;
-    axis::visit([&axes](const auto& a) { axes.emplace_back(a); },
-                detail::axis_get(old_axes, d));
+    order[rank++] = static_cast<unsigned>(d);
   }
+
+  // axes is always std::vector<...>, even if A is tuple
+  auto axes = detail::make_empty_dynamic_axes(old_axes);
+  axes.reserve(rank);
+  for (unsigned i = 0; i < rank; ++i)
+    axis::visit([&axes](const auto& a) { axes.emplace_back(a); },
+                detail::axis_get(old_axes, order[i]));
 
   const auto& old_storage = unsafe_access::storage(h);
   auto result =
       histogram<decltype(axes), S>(std::move(axes), detail::make_default(old_storage));
   auto idx = detail::make_stack_buffer<int>(unsafe_access::axes(result));
   for (auto&& x : indexed(h, detail::make_project_ranges(h, cov, seen))) {
-    auto i = idx.begin();
-    for (auto d : c) *i++ = x.index(d);
+    for (unsigned i = 0; i < rank; ++i) idx[i] = x.index(order[i]);
     result.at(idx) += *x;
   }
 
