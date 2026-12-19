@@ -28,6 +28,9 @@ int main() {
     BOOST_TEST_EQ(a.sum_of_weights(), 0);
     BOOST_TEST_EQ(a, m_t{});
 
+    a(weight(0), 42);
+    BOOST_TEST_EQ(a, m_t{});
+
     a(weight(0.5), 1);
     a(weight(1.0), 2);
     a(weight(0.5), 3);
