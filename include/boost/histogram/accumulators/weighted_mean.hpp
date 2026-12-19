@@ -52,8 +52,9 @@ public:
   /// Insert sample x.
   void operator()(const_reference x) { operator()(weight(1), x); }
 
-  /// Insert sample x with weight w.
+  /// Insert sample x with weight w. Ignore samples with zero weight.
   void operator()(const weight_type<value_type>& w, const_reference x) {
+    if (w.value == value_type{}) return;
     sum_of_weights_ += w.value;
     sum_of_weights_squared_ += w.value * w.value;
     const auto delta = x - weighted_mean_;

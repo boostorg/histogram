@@ -32,6 +32,9 @@ int main() {
     BOOST_TEST_EQ(a.count(), 0);
     BOOST_TEST_EQ(a, m_t{});
 
+    a(weight(0), 42);
+    BOOST_TEST_EQ(a, m_t{});
+
     a(4);
     a(7);
     a(13);

@@ -46,8 +46,9 @@ public:
     sum_of_deltas_squared_ += delta * (x - mean_);
   }
 
-  /// Insert sample x with weight w.
+  /// Insert sample x with weight w. Ignore samples with zero weight.
   void operator()(const weight_type<value_type>& w, const_reference x) noexcept {
+    if (w.value == value_type{}) return;
     sum_ += w.value;
     const auto delta = x - mean_;
     mean_ += w.value * delta / sum_;
