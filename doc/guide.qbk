@@ -432,6 +432,13 @@ The following example shows how histograms are constructed which use an alternat
 [import ../examples/guide_custom_storage.cpp]
 [guide_custom_storage]
 
+If the bin counters take up more space than the available RAM, you can allocate them in a memory-mapped file. Pass a [@https://www.boost.org/libs/container/ Boost.Container] vector with an allocator from [@https://www.boost.org/libs/interprocess/ Boost.Interprocess] to `make_histogram_with`. The operating system can then move pages of counters between memory and disk.
+
+[import ../examples/guide_mapped_storage.cpp]
+[guide_mapped_storage]
+
+The file must be large enough for all cells (including underflow and overflow) and the segment manager's bookkeeping. Constructing the histogram initializes every cell, so it touches the whole array even if you later fill only a few bins. Keep the mapping open until the histogram and any copies using it have been destroyed. The file here is temporary storage and does not contain the axes.
+
 [endsect]
 
 [section Parallelisation options]
