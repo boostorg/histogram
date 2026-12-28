@@ -65,6 +65,12 @@ public:
     const auto rv = rhs.sum_of_weights_;
     const auto rw = rhs.sum_of_weights_squared_;
     sum_of_weights_ /= rv;
+    // At a == 0 the relative-error formula below is undefined, but
+    // the propagated variance is var(a) / b^2 for nonzero b.
+    if (v == 0 && rv != 0) {
+      sum_of_weights_squared_ = (w / rv) / rv;
+      return *this;
+    }
     // error propagation for independent a, b:
     // c = a / b: var(c) = (var(a)/a^2 + var(b)/b^2) c^2
     using detail::square;
