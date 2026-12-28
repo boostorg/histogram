@@ -236,6 +236,23 @@ void run_tests() {
     BOOST_TEST_EQ(f.at(1), fv[1]);
   }
 
+  // division with zero numerator bins
+  {
+    using w_t = accumulators::weighted_sum<>;
+    auto ia = axis::integer<int, axis::null_type, axis::option::none_t>(0, 2);
+    auto a = make_s(Tag(), std::vector<w_t>(), ia);
+    auto b = make_s(Tag(), std::vector<w_t>(), ia);
+
+    a(1, weight(2));
+    a(1, weight(-2));
+    b(0, weight(2));
+    b(1, weight(2));
+
+    auto c = a / b;
+    BOOST_TEST_EQ(c.at(0), w_t(0, 0));
+    BOOST_TEST_EQ(c.at(1), w_t(0, 2));
+  }
+
   // merging add
   {
     using C = axis::category<int, use_default, axis::option::growth_t>;
