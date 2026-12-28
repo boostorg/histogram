@@ -96,6 +96,23 @@ int main() {
                       b.variance() / detail::square(b.value()));
   }
 
+  // division with zero numerator
+  {
+    w_t a;
+    w_t b;
+    b += weight(2);
+
+    auto c = a;
+    c /= b;
+    BOOST_TEST_EQ(c, w_t(0, 0));
+
+    a += weight(2);
+    a += weight(-2);
+    c = a;
+    c /= b;
+    BOOST_TEST_EQ(c, w_t(0, 2));
+  }
+
   // division with implicit conversion
   {
     w_t a{1, 2};
