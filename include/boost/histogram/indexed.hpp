@@ -222,11 +222,11 @@ public:
     accessor(accessor&&) = default;
 
   private:
-    accessor(iterator& i) noexcept : iter_(i) {}
+    accessor(const iterator& i) noexcept : iter_(i) {}
 
     accessor(const accessor&) = default; // only callable by indexed_range::iterator
 
-    iterator& iter_;
+    const iterator& iter_;
 
     friend class iterator;
   };
@@ -248,8 +248,10 @@ public:
     using difference_type = std::ptrdiff_t;
     using iterator_category = std::forward_iterator_tag;
 
-    reference operator*() noexcept { return *this; }
-    pointer operator->() noexcept { return pointer_proxy{operator*()}; }
+    iterator() = default;
+
+    reference operator*() const noexcept { return *this; }
+    pointer operator->() const noexcept { return pointer_proxy{operator*()}; }
 
     iterator& operator++() {
       assert(iter_ < indices_.hist_->end());
@@ -291,7 +293,7 @@ public:
   private:
     iterator(value_iterator i, histogram_type& h) : iter_(i), indices_(&h) {}
 
-    value_iterator iter_; // original histogram iterator
+    value_iterator iter_{}; // original histogram iterator
 
     struct index_data {
       axis::index_type idx, begin, end;
@@ -303,7 +305,7 @@ public:
       using pointer = index_data*;
       using const_pointer = const index_data*;
 
-      indices_t(histogram_type* h) noexcept : hist_{h} {}
+      indices_t(histogram_type* h = nullptr) noexcept : base_type{}, hist_{h} {}
 
       using base_type::operator[];
       unsigned size() const noexcept { return hist_->rank(); }
@@ -367,6 +369,12 @@ public:
 
   iterator begin() noexcept { return begin_; }
   iterator end() noexcept { return end_; }
+  iterator begin() const noexcept { return begin_; }
+  iterator end() const noexcept { return end_; }
+  /// Returns an iterator; cell constness is determined by the histogram.
+  iterator cbegin() const noexcept { return begin(); }
+  /// Returns the past-the-end iterator.
+  iterator cend() const noexcept { return end(); }
 
 private:
   auto make_range(histogram_type& hist, coverage cov) {
