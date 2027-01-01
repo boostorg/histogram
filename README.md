@@ -35,7 +35,7 @@ Boost.Histogram is a very fast state-of-the-art multi-dimensional generalised [h
 * Open hacker-friendly modular design
 * Has [official Python bindings](https://github.com/scikit-hep/boost-histogram)
 
-Check out the [full documentation](https://www.boost.org/doc/libs/master/libs/histogram/doc/html/index.html).
+Check out the [full documentation](https://www.boost.org/doc/libs/master/libs/histogram/doc/html/index.html) and the [standalone CMake guide](doc/cmake.md).
 
 💡 Boost.Histogram is a mature library with 100 % of code lines covered by unit tests, is benchmarked for performance, and has extensive documentation. If you still find some issue or find the documentation lacking, tell us about it by [submitting an issue](https://github.com/boostorg/histogram/issues). Chat with us on the [Boost channel on Slack](https://cpplang.slack.com) and [Gitter](https://gitter.im/boostorg/histogram).
 
