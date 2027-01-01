@@ -19,6 +19,11 @@
 #include <ostream>
 #include <type_traits>
 #include <vector>
+#if defined(__has_include)
+#if BOOST_CXX_VERSION >= 202002L && __has_include(<ranges>)
+#include <ranges>
+#endif
+#endif
 #include "histogram.hpp"
 #include "throw_exception.hpp"
 
@@ -233,6 +238,49 @@ void run_0d_tests(coverage cov) {
   BOOST_TEST_EQ(count, 1);
 }
 
+#if defined(__cpp_lib_ranges) && __cpp_lib_ranges >= 201911L
+void run_ranges_tests() {
+  auto h = make_s(static_tag(), std::vector<int>(), axis::integer<>(0, 3));
+  h(-1, weight(11));
+  h(0, weight(2));
+  h(1, weight(3));
+  h(2, weight(4));
+  h(3, weight(13));
+
+  auto ind = indexed(h);
+  auto range = std::ranges::subrange(ind.cbegin(), ind.cend());
+  int sum = 0;
+  for (auto&& x : range) sum += *x;
+  BOOST_TEST_EQ(sum, 9);
+
+  auto values = indexed(h) | std::views::transform([](auto&& x) { return *x; });
+  std::vector<int> actual;
+  for (auto x : values) actual.push_back(x);
+  BOOST_TEST(actual == std::vector<int>({2, 3, 4}));
+
+  const auto it = ind.begin();
+  *(*it) = 7;
+  BOOST_TEST_EQ(h.at(0), 7);
+  auto next = ind.begin();
+  auto accessor = *next;
+  ++next;
+  BOOST_TEST_EQ(accessor.index(), 1);
+  BOOST_TEST_EQ(*accessor, 3);
+  const auto& ch = h;
+  auto const_values = indexed(ch) | std::views::transform([](auto&& x) { return *x; });
+  sum = 0;
+  for (auto x : const_values) sum += x;
+  BOOST_TEST_EQ(sum, 14);
+  auto all = indexed(ch, coverage::all) |
+             std::views::transform([](auto&& x) { return *x; });
+  sum = 0;
+  for (auto x : all) sum += x;
+  BOOST_TEST_EQ(sum, 38);
+  BOOST_TEST_EQ(h.at(-1), 11);
+  BOOST_TEST_EQ(h.at(3), 13);
+}
+#endif
+
 template <class Tag>
 void run_indexed_with_range_tests(Tag) {
   {
@@ -304,6 +352,10 @@ int main() {
 
   run_0d_tests(coverage::inner);
   run_0d_tests(coverage::all);
+
+#if defined(__cpp_lib_ranges) && __cpp_lib_ranges >= 201911L
+  run_ranges_tests();
+#endif
 
   run_indexed_with_range_tests(static_tag{});
   run_indexed_with_range_tests(dynamic_tag{});
